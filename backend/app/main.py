@@ -7,7 +7,8 @@ from app.routes import (
     resumes_router,
     candidates_router,
     ranking_router,
-    analysis_router
+    analysis_router,
+    reports_router
 )
 
 app = FastAPI(
@@ -34,6 +35,7 @@ app.include_router(resumes_router, prefix=settings.API_V1_STR)
 app.include_router(candidates_router, prefix=settings.API_V1_STR)
 app.include_router(ranking_router, prefix=settings.API_V1_STR)
 app.include_router(analysis_router, prefix=settings.API_V1_STR)
+app.include_router(reports_router, prefix=settings.API_V1_STR)
 
 
 @app.get("/")
