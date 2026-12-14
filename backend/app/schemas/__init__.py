@@ -1,7 +1,11 @@
-from app.schemas.job import JobBase, JobCreate, JobResponse, SkillBase, SkillCreate, SkillResponse
+from app.schemas.job import (
+    JobBase, JobCreate, JobUpdate, JobResponse,
+    JobDescriptionExtractResponse, SkillBase, SkillCreate, SkillResponse
+)
 from app.schemas.candidate import (
     CandidateBase, CandidateCreate, CandidateResponse,
-    CandidateExtractionResponse, BulkUploadSummary, BulkUploadErrorItem
+    CandidateExtractionResponse, BulkUploadSummary, BulkUploadErrorItem,
+    BulkDeleteCandidatesRequest, BulkDeleteCandidatesResponse
 )
 from app.schemas.matching import (
     MatchingResultResponse,
@@ -11,8 +15,10 @@ from app.schemas.matching import (
 )
 
 __all__ = [
-    "JobBase", "JobCreate", "JobResponse", "SkillBase", "SkillCreate", "SkillResponse",
+    "JobBase", "JobCreate", "JobUpdate", "JobResponse", "JobDescriptionExtractResponse",
+    "SkillBase", "SkillCreate", "SkillResponse",
     "CandidateBase", "CandidateCreate", "CandidateResponse",
     "CandidateExtractionResponse", "BulkUploadSummary", "BulkUploadErrorItem",
+    "BulkDeleteCandidatesRequest", "BulkDeleteCandidatesResponse",
     "MatchingResultResponse", "SkillGapResponse", "CandidateRankingItem", "CandidateJobComparisonResponse"
 ]

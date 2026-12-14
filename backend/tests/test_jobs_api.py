@@ -391,3 +391,81 @@ def test_rankings_return_404_for_deleted_job(db_session):
     assert "not found" in ranking_res.json()["detail"].lower()
 
 
+def test_update_job_put_and_patch():
+    """Test PUT and PATCH /api/v1/jobs/{job_id} update fields and skills cleanly."""
+    create_res = client.post(
+        "/api/v1/jobs",
+        json={
+            "title": "Junior QA Analyst",
+            "company": "QualityCorp",
+            "description": "Manual and automated testing.",
+            "required_skills": ["Python", "Git"],
+            "preferred_skills": ["Docker"]
+        }
+    )
+    assert create_res.status_code == 201
+    job_id = create_res.json()["id"]
+
+    put_res = client.put(
+        f"/api/v1/jobs/{job_id}",
+        json={
+            "title": "Senior QA Automation Engineer",
+            "company": "QualityCorp",
+            "description": "Automated API and UI testing with CI/CD.",
+            "experience_required": "3+ years",
+            "required_skills": ["Python", "CI/CD"],
+            "preferred_skills": ["Kubernetes"]
+        }
+    )
+    assert put_res.status_code == 200
+    updated = put_res.json()
+    assert updated["title"] == "Senior QA Automation Engineer"
+    assert updated["experience_required"] == "3+ years"
+    assert sorted([s["name"] for s in updated["required_skills"]]) == ["CI/CD", "Python"]
+    assert [s["name"] for s in updated["preferred_skills"]] == ["Kubernetes"]
+
+    patch_res = client.patch(
+        f"/api/v1/jobs/{job_id}",
+        json={"domain": "Quality Assurance"}
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["domain"] == "Quality Assurance"
+    assert patch_res.json()["title"] == "Senior QA Automation Engineer"
+
+
+def test_update_job_not_found():
+    """Test PUT /api/v1/jobs/{job_id} returns 404 for nonexistent job."""
+    res = client.put("/api/v1/jobs/999999", json={"title": "Ghost Role"})
+    assert res.status_code == 404
+
+
+def test_create_and_update_job_rejects_blank_fields():
+    """Test blank/whitespace-only title, company, or description are rejected with 422."""
+    bad_create = client.post(
+        "/api/v1/jobs",
+        json={"title": "   ", "company": "Acme", "description": "Valid description"}
+    )
+    assert bad_create.status_code == 422
+
+    good = client.post(
+        "/api/v1/jobs",
+        json={"title": "Valid Role", "company": "Acme", "description": "Valid description"}
+    )
+    assert good.status_code == 201
+    job_id = good.json()["id"]
+
+    bad_update = client.put(
+        f"/api/v1/jobs/{job_id}",
+        json={"description": "   "}
+    )
+    assert bad_update.status_code == 422
+
+
+def test_jobs_pagination_validation():
+    """Test negative skip or excessive limit returns 422 instead of DB error."""
+    assert client.get("/api/v1/jobs?skip=-1").status_code == 422
+    assert client.get("/api/v1/jobs?limit=0").status_code == 422
+    assert client.get("/api/v1/jobs?limit=1000").status_code == 422
+
+
+

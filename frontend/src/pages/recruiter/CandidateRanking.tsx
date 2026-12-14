@@ -60,6 +60,7 @@ export const CandidateRanking: React.FC = () => {
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const [activeCandidateDetail, setActiveCandidateDetail] = useState<CandidateRankingItem | null>(null);
+  const [minScoreThreshold, setMinScoreThreshold] = useState<number>(0);
 
   // 1. Fetch available jobs
   useEffect(() => {
@@ -125,6 +126,11 @@ export const CandidateRanking: React.FC = () => {
     return jobs.find((j) => j.id.toString() === selectedJobId) || null;
   }, [jobs, selectedJobId]);
 
+  const filteredRankings = useMemo(() => {
+    const thresholdFraction = minScoreThreshold / 100;
+    return rankings.filter((r) => r.hybrid_score >= thresholdFraction);
+  }, [rankings, minScoreThreshold]);
+
   const getRankBadge = (rank: number) => {
     if (rank === 1) return 'bg-accent text-white font-bold border-accent';
     if (rank === 2) return 'bg-accent-light text-accent font-semibold border-accent-border';
@@ -145,7 +151,7 @@ export const CandidateRanking: React.FC = () => {
         <div>
           <h2 className="text-base font-bold text-text-main">Candidate Rankings</h2>
           <p className="text-xs text-text-muted mt-0.5">
-            Rankings computed via hybrid TF-IDF lexical matching, Sentence Transformers dense embeddings, and structured skill overlaps
+            Rankings computed via hybrid TF-IDF lexical matching, semantic similarity, and structured skill overlaps
           </p>
         </div>
 
@@ -201,10 +207,28 @@ export const CandidateRanking: React.FC = () => {
             </div>
           </div>
 
-          <div className="text-[11px] text-text-muted flex items-center gap-2">
-            <span className="font-semibold text-text-main">{rankings.length} Candidates Evaluated</span>
-            <span className="text-line-strong">|</span>
-            <span>Weights: 25% Lexical · 45% Dense · 30% Skill</span>
+          <div className="text-[11px] text-text-muted flex flex-wrap items-center gap-3">
+            <div className="flex items-center gap-2">
+              <label htmlFor="min-score-threshold" className="font-semibold text-text-main whitespace-nowrap">
+                Min Hybrid Score: <span className="font-mono text-accent">{minScoreThreshold}%</span>
+              </label>
+              <input
+                id="min-score-threshold"
+                type="range"
+                min={0}
+                max={90}
+                step={5}
+                value={minScoreThreshold}
+                onChange={(e) => setMinScoreThreshold(Number(e.target.value))}
+                className="w-24 accent-[#315B83] cursor-pointer"
+              />
+            </div>
+            <span className="text-line-strong hidden sm:inline">|</span>
+            <span className="font-semibold text-text-main">
+              {filteredRankings.length} of {rankings.length} Candidates Shown
+            </span>
+            <span className="text-line-strong hidden sm:inline">|</span>
+            <span>Weights: 25% Lexical · 45% Semantic · 30% Skill</span>
           </div>
         </div>
       )}
@@ -232,7 +256,7 @@ export const CandidateRanking: React.FC = () => {
           <RefreshCw className="w-6 h-6 text-accent animate-spin mx-auto opacity-70" />
           <p className="text-xs font-semibold text-text-main">Computing NLP match scores...</p>
           <p className="text-[11px] text-text-muted max-w-sm mx-auto">
-            Evaluating TF-IDF lexical frequency, Sentence Transformers dense vectors, and structured skill overlaps.
+            Evaluating TF-IDF lexical frequency, semantic similarity, and structured skill overlaps.
           </p>
         </div>
       ) : jobs.length === 0 ? (
@@ -263,6 +287,21 @@ export const CandidateRanking: React.FC = () => {
             Upload Resumes
           </Link>
         </div>
+      ) : filteredRankings.length === 0 ? (
+        <div className="text-center py-12 border border-dashed border-line rounded-lg space-y-2">
+          <Sliders className="w-8 h-8 text-text-muted mx-auto opacity-60" />
+          <h3 className="text-xs font-bold text-text-main">No Candidates Above {minScoreThreshold}% Threshold</h3>
+          <p className="text-[11px] text-text-muted max-w-sm mx-auto">
+            Lower the minimum hybrid score threshold to view evaluated candidates.
+          </p>
+          <button
+            type="button"
+            onClick={() => setMinScoreThreshold(0)}
+            className="inline-block px-3.5 py-1.5 bg-accent text-white text-xs font-semibold rounded-md hover:bg-accent-hover transition shadow-xs mt-2"
+          >
+            Reset Threshold to 0%
+          </button>
+        </div>
       ) : (
         <div className="border border-line rounded-lg overflow-x-auto bg-surface">
           <table className="w-full text-left border-collapse text-xs">
@@ -279,7 +318,7 @@ export const CandidateRanking: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {rankings.map((item) => {
+              {filteredRankings.map((item) => {
                 const hybridPct = (item.hybrid_score * 100).toFixed(1);
                 const tfidfPct = (item.tfidf_score * 100).toFixed(1);
                 const semanticPct = (item.semantic_score * 100).toFixed(1);

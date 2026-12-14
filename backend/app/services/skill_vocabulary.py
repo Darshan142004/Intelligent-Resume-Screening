@@ -81,16 +81,22 @@ def extract_skills_from_text(text: str) -> List[str]:
 
     for canonical, aliases in SKILL_VOCABULARY.items():
         for alias in aliases:
-            # Handle special characters in regex (like C++, C#, .js, etc.)
+            # Handle special characters in regex (like C++, C#, .js, CI/CD, etc.)
             escaped_alias = re.escape(alias)
-            
-            # Word boundary regex depending on special chars
-            if alias in ["c", "go", "ts", "js", "py", "ml", "dl", "nlp"]:
-                # Strict word boundaries for short 1-2 char terms
-                pattern = r'(?:\b|(?<=\s))' + escaped_alias + r'(?:\b|(?=\s)|(?=[.,;\n]))'
+
+            if any(ch in alias for ch in ["+", "#", ".", "/"]):
+                pattern = (
+                    r'(?:^|(?<=[\s,;/|(\[]))'
+                    + escaped_alias
+                    + r'(?:$|(?=[\s,;/|)\].!?:]))'
+                )
             else:
-                pattern = r'(?:\b|(?<=\s))' + escaped_alias + r'(?:\b|(?=\s)|(?=[.,;\n]))'
-            
+                pattern = (
+                    r'(?:^|\b|(?<=[\s,;/|(\[]))'
+                    + escaped_alias
+                    + r'(?:$|\b|(?=[\s,;/|)\].!?:]))'
+                )
+
             if re.search(pattern, text_lower):
                 found_skills.add(canonical)
                 break

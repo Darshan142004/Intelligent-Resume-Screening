@@ -276,3 +276,149 @@ def test_email_case_normalization_duplicate_detection():
     )
     assert res2.status_code == 409
     assert "upper.case@domain.com" in res2.json()["detail"]
+
+
+def test_upload_single_with_valid_and_invalid_job_id():
+    """Verify optional job_id validates existence and creates initial match result."""
+    pdf_bytes = create_custom_pdf("Target Job Cand", "target.job.cand@example.com", "Python, FastAPI")
+
+    bad_res = client.post(
+        "/api/v1/resumes/upload/single",
+        files={"file": ("cand.pdf", pdf_bytes, "application/pdf")},
+        data={"job_id": "999999"}
+    )
+    assert bad_res.status_code == 404
+
+    job_res = client.post(
+        "/api/v1/jobs",
+        json={"title": "API Engineer", "company": "TestCo", "description": "Python FastAPI engineer", "required_skills": ["Python"]}
+    )
+    assert job_res.status_code == 201
+    job_id = job_res.json()["id"]
+
+    ok_res = client.post(
+        "/api/v1/resumes/upload/single",
+        files={"file": ("cand.pdf", pdf_bytes, "application/pdf")},
+        data={"job_id": str(job_id)}
+    )
+    assert ok_res.status_code == 201
+
+
+def test_bulk_upload_recovers_after_duplicate_conflict():
+    """Verify a 409 duplicate conflict on one file does not break remaining files in a bulk batch."""
+    dup_pdf = create_custom_pdf("Existing Person", "bulk.dup@example.com", "Python")
+    first = client.post(
+        "/api/v1/resumes/upload/single",
+        files={"file": ("first.pdf", dup_pdf, "application/pdf")}
+    )
+    assert first.status_code == 201
+
+    fresh_pdf = create_custom_pdf("Fresh Person", "bulk.fresh@example.com", "Docker")
+    bulk_res = client.post(
+        "/api/v1/resumes/upload/bulk",
+        files=[
+            ("files", ("dup.pdf", dup_pdf, "application/pdf")),
+            ("files", ("fresh.pdf", fresh_pdf, "application/pdf")),
+        ]
+    )
+    assert bulk_res.status_code == 200
+    summary = bulk_res.json()
+    assert summary["total_files"] == 2
+    assert summary["failed_files"] == 1
+    assert summary["successful_files"] == 1
+    assert summary["candidates"][0]["email"] == "bulk.fresh@example.com"
+
+
+def test_bulk_upload_100_files_accepted():
+    """Verify bulk upload accepts up to MAX_BULK_FILES (100) valid resumes in a single batch."""
+    from app.routes.resumes import MAX_BULK_FILES
+
+    assert MAX_BULK_FILES == 100
+    files = [
+        (
+            "files",
+            (
+                f"batch100_{i}.pdf",
+                create_custom_pdf(f"Batch User {i}", f"batch100.{i}@example.com", "Python, SQL"),
+                "application/pdf",
+            ),
+        )
+        for i in range(MAX_BULK_FILES)
+    ]
+    res = client.post("/api/v1/resumes/upload/bulk", files=files)
+    assert res.status_code == 200
+    summary = res.json()
+    assert summary["total_files"] == MAX_BULK_FILES
+    assert summary["successful_files"] == MAX_BULK_FILES
+    assert summary["failed_files"] == 0
+    assert len(summary["candidates_created"]) == MAX_BULK_FILES
+
+
+def test_bulk_upload_exceeding_max_batch_limit_rejected():
+    """Verify bulk upload rejects batches exceeding MAX_BULK_FILES (100) with a clear error."""
+    from app.routes.resumes import MAX_BULK_FILES
+
+    files = [
+        ("files", (f"resume_{i}.pdf", b"%PDF-1.4 dummy", "application/pdf"))
+        for i in range(MAX_BULK_FILES + 1)
+    ]
+    res = client.post("/api/v1/resumes/upload/bulk", files=files)
+    assert res.status_code == 400
+    detail = res.json()["detail"]
+    assert str(MAX_BULK_FILES) in detail
+    assert "exceeds maximum limit" in detail.lower()
+
+
+def test_oversized_file_exceeding_10mb_rejected():
+    """Verify individual files larger than 10MB are rejected in both single and bulk uploads."""
+    from app.routes.resumes import MAX_FILE_SIZE
+
+    assert MAX_FILE_SIZE == 10 * 1024 * 1024
+    oversized_bytes = b"%PDF-1.4\n" + (b"A" * (MAX_FILE_SIZE + 1))
+
+    single_res = client.post(
+        "/api/v1/resumes/upload/single",
+        files={"file": ("too_large.pdf", oversized_bytes, "application/pdf")},
+    )
+    assert single_res.status_code == 400
+    assert "10MB" in single_res.json()["detail"]
+
+    valid_pdf = create_custom_pdf("Valid Size", "valid.size@example.com", "Python")
+    bulk_res = client.post(
+        "/api/v1/resumes/upload/bulk",
+        files=[
+            ("files", ("valid.pdf", valid_pdf, "application/pdf")),
+            ("files", ("too_large_bulk.pdf", oversized_bytes, "application/pdf")),
+        ],
+    )
+    assert bulk_res.status_code == 200
+    summary = bulk_res.json()
+    assert summary["total_files"] == 2
+    assert summary["successful_files"] == 1
+    assert summary["failed_files"] == 1
+    assert summary["errors"][0]["filename"] == "too_large_bulk.pdf"
+    assert "10MB" in summary["errors"][0]["error"]
+
+
+def test_bulk_upload_mixed_valid_and_invalid_files_isolated():
+    """Verify mixed valid, unsupported, empty, and corrupted files preserve all valid results."""
+    valid_pdf = create_custom_pdf("Mixed PDF", "mixed.pdf@example.com", "Python, FastAPI")
+    valid_docx = create_custom_docx("Mixed DOCX", "mixed.docx@example.com", "Docker, SQL")
+
+    bulk_res = client.post(
+        "/api/v1/resumes/upload/bulk",
+        files=[
+            ("files", ("good1.pdf", valid_pdf, "application/pdf")),
+            ("files", ("bad_ext.txt", b"plain text", "text/plain")),
+            ("files", ("empty.pdf", b"", "application/pdf")),
+            ("files", ("corrupt.pdf", b"not a valid pdf", "application/pdf")),
+            ("files", ("good2.docx", valid_docx, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")),
+        ],
+    )
+    assert bulk_res.status_code == 200
+    summary = bulk_res.json()
+    assert summary["total_files"] == 5
+    assert summary["successful_files"] == 2
+    assert summary["failed_files"] == 3
+    assert [c["email"] for c in summary["candidates"]] == ["mixed.pdf@example.com", "mixed.docx@example.com"]
+    assert [e["filename"] for e in summary["errors"]] == ["bad_ext.txt", "empty.pdf", "corrupt.pdf"]

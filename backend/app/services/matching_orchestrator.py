@@ -51,6 +51,7 @@ class MatchingOrchestrationService:
         Ensures in-memory skill aggregation consistency for candidate email groups.
         """
         # Ensure in-memory skill aggregation consistency if sibling profiles exist for this email
+        aggregated_skills = list(getattr(candidate, "skills", []) or [])
         if getattr(candidate, "email", None) and db:
             norm_email = normalize_email(candidate.email)
             if norm_email:
@@ -61,15 +62,13 @@ class MatchingOrchestrationService:
                     .all()
                 )
                 if sibling_candidates:
-                    existing_skill_ids = {s.id for s in (candidate.skills or []) if hasattr(s, "id")}
-                    aggregated_skills = list(candidate.skills or [])
+                    existing_skill_ids = {s.id for s in aggregated_skills if hasattr(s, "id")}
                     for sibling in sibling_candidates:
                         for s in (sibling.skills or []):
                             s_id = getattr(s, "id", None)
                             if s_id and s_id not in existing_skill_ids:
                                 existing_skill_ids.add(s_id)
                                 aggregated_skills.append(s)
-                    candidate.skills = aggregated_skills
 
         # 1. TF-IDF lexical score
         tfidf_score = self.tfidf_matcher.compute_candidate_job_similarity(candidate, job)
@@ -77,8 +76,12 @@ class MatchingOrchestrationService:
         # 2. Dense semantic score (Sentence Transformers)
         semantic_score = self.semantic_matcher.compute_candidate_job_similarity(candidate, job)
 
-        # 3. Structured skill gap breakdown
-        gap_result = self.skill_gap_service.analyze_candidate_job_gap(candidate, job)
+        # 3. Structured skill gap breakdown (non-destructive in-memory aggregated skills)
+        gap_result = self.skill_gap_service.analyze_skill_gap(
+            aggregated_skills,
+            getattr(job, "required_skills", []) or [],
+            getattr(job, "preferred_skills", []) or []
+        )
         skill_score = gap_result["skill_overlap_score"]
 
         # 4. Composite hybrid score
@@ -233,6 +236,7 @@ class MatchingOrchestrationService:
             if len(group) == 1:
                 rep = group[0]
                 rep._duplicate_count = 1
+                rep._aggregated_skills = list(rep.skills or [])
                 representatives.append(rep)
             else:
                 # Select best representative by deterministic fitness
@@ -248,7 +252,7 @@ class MatchingOrchestrationService:
                             if s_id and s_id not in existing_skill_ids:
                                 existing_skill_ids.add(s_id)
                                 aggregated_skills.append(s)
-                best_rep.skills = aggregated_skills
+                best_rep._aggregated_skills = aggregated_skills
                 best_rep._duplicate_count = len(group)
                 representatives.append(best_rep)
 

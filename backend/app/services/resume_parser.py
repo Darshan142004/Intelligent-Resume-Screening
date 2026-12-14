@@ -1,7 +1,7 @@
 import io
 import re
 from typing import Union
-import pymupdf as fitz
+import pymupdf
 import docx
 
 
@@ -17,9 +17,9 @@ def parse_pdf(file_input: Union[bytes, str]) -> str:
     text_chunks = []
     try:
         if isinstance(file_input, bytes):
-            doc = fitz.open(stream=file_input, filetype="pdf")
+            doc = pymupdf.open(stream=file_input, filetype="pdf")
         else:
-            doc = fitz.open(file_input)
+            doc = pymupdf.open(file_input)
 
         if doc.is_encrypted:
             raise ResumeParsingError("PDF file is encrypted or password protected.")

@@ -147,7 +147,9 @@ class SkillGapAnalysisService:
         """
         Analyzes skill gaps directly from Candidate and Job SQLAlchemy model instances.
         """
-        cand_skills = getattr(candidate, "skills", []) or []
+        cand_skills = getattr(candidate, "_aggregated_skills", None)
+        if cand_skills is None:
+            cand_skills = getattr(candidate, "skills", []) or []
         req_skills = getattr(job, "required_skills", []) or []
         pref_skills = getattr(job, "preferred_skills", []) or []
         return self.analyze_skill_gap(cand_skills, req_skills, pref_skills)
@@ -156,7 +158,9 @@ class SkillGapAnalysisService:
         """
         Computes skill overlap score directly from Candidate and Job SQLAlchemy model instances.
         """
-        cand_skills = getattr(candidate, "skills", []) or []
+        cand_skills = getattr(candidate, "_aggregated_skills", None)
+        if cand_skills is None:
+            cand_skills = getattr(candidate, "skills", []) or []
         req_skills = getattr(job, "required_skills", []) or []
         pref_skills = getattr(job, "preferred_skills", []) or []
         return self.compute_skill_overlap_score(cand_skills, req_skills, pref_skills)

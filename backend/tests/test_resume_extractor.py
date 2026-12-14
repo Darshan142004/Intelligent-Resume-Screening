@@ -55,3 +55,12 @@ def test_extract_skills_from_text():
     assert "PostgreSQL" in skills
     assert "C++" in skills
     assert "Machine Learning" in skills
+
+
+def test_extract_special_char_skills():
+    text = "Skills: (C++), C#/ASP.NET, Node.js: backend, CI/CD pipelines."
+    skills = extract_skills_from_text(text)
+    assert "C++" in skills
+    assert "C#" in skills
+    assert "Node.js" in skills
+    assert "CI/CD" in skills

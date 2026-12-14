@@ -142,3 +142,20 @@ def test_reports_job_not_found():
     resp_pdf = client.get("/api/v1/reports/aggregate-skill-gap?job_id=999999")
     assert resp_pdf.status_code == 404
     assert "not found" in resp_pdf.json().get("detail", "").lower()
+
+
+def test_report_backfills_missing_candidates_for_partial_job(sample_report_data):
+    """Verify CSV report evaluates all unique candidates even if only 1 candidate was previously compared."""
+    job1 = sample_report_data["job1"]
+    cand1 = sample_report_data["cand1"]
+    cand2 = sample_report_data["cand2"]
+
+    # Trigger single-candidate comparison only
+    cmp_res = client.get(f"/api/v1/analysis/compare/{cand1.id}/{job1.id}")
+    assert cmp_res.status_code == 200
+
+    # Report for job1 must still include cand2 as well
+    resp_csv = client.get(f"/api/v1/reports/candidate-screening-summary?job_id={job1.id}")
+    assert resp_csv.status_code == 200
+    assert cand1.email in resp_csv.text
+    assert cand2.email in resp_csv.text

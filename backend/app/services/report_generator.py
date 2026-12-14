@@ -91,11 +91,17 @@ class ReportGeneratorService:
 
         results = query.all()
 
-        # If results are missing for any target job, execute ranking and persistence
-        existing_job_ids = {r.job_id for r in results}
+        # Ensure every unique representative candidate is evaluated for each target job
+        unique_candidates = self.orchestrator.select_unique_representatives(candidates)
+        unique_ids = {c.id for c in unique_candidates}
+
+        job_cand_coverage = defaultdict(set)
+        for r in results:
+            job_cand_coverage[r.job_id].add(r.candidate_id)
+
         needs_refresh = False
         for j in target_jobs:
-            if j.id not in existing_job_ids:
+            if not unique_ids.issubset(job_cand_coverage.get(j.id, set())):
                 self.orchestrator.rank_candidates_for_job(
                     db=db,
                     job=j,
@@ -106,6 +112,9 @@ class ReportGeneratorService:
 
         if needs_refresh:
             results = query.all()
+
+        # Keep results aligned to unique representative candidates only
+        results = [r for r in results if r.candidate_id in unique_ids]
 
         if not results:
             raise HTTPException(

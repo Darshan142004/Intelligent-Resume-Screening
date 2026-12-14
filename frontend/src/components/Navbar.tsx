@@ -34,14 +34,9 @@ export const Navbar: React.FC = () => {
               <div className="w-8 h-8 rounded-md bg-accent text-white flex items-center justify-center shrink-0">
                 <FileText className="w-4 h-4" />
               </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-bold tracking-tight text-text-main group-hover:text-accent transition">
-                  ResumeScreening<span className="text-accent font-medium">NLP</span>
-                </span>
-                <span className="text-[10px] text-text-muted font-normal -mt-0.5 hidden sm:inline">
-                  MCA Minor Project · NLP Matching &amp; Screening
-                </span>
-              </div>
+              <span className="text-sm font-bold tracking-tight text-text-main group-hover:text-accent transition">
+                ResumeScreening<span className="text-accent font-medium">NLP</span>
+              </span>
             </Link>
           </div>
 

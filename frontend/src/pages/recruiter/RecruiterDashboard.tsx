@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
-import { Briefcase, Upload, Users, Award, PlusCircle, ArrowRight, CheckCircle2 } from 'lucide-react';
+import { Briefcase, Upload, Users, Award, PlusCircle, ArrowRight } from 'lucide-react';
 
 export const RecruiterDashboard: React.FC = () => {
   const [jobCount, setJobCount] = useState<number | null>(null);
@@ -30,7 +30,7 @@ export const RecruiterDashboard: React.FC = () => {
       </div>
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="bg-surface border border-line rounded-lg p-4">
           <div className="flex items-center justify-between text-text-muted">
             <span className="text-[11px] font-semibold uppercase tracking-wider">Active Jobs</span>
@@ -65,20 +65,7 @@ export const RecruiterDashboard: React.FC = () => {
             </span>
           </div>
           <p className="text-sm font-bold text-text-main mt-2">Hybrid 3-Way</p>
-          <p className="text-[11px] text-text-muted mt-0.5">25% TF-IDF · 45% Dense · 30% Skill</p>
-        </div>
-
-        <div className="bg-surface border border-line rounded-lg p-4">
-          <div className="flex items-center justify-between text-text-muted">
-            <span className="text-[11px] font-semibold uppercase tracking-wider">Embeddings</span>
-            <span className="w-7 h-7 rounded bg-accent-light text-accent flex items-center justify-center">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-            </span>
-          </div>
-          <p className="text-sm font-bold text-text-main mt-2 truncate" title="all-MiniLM-L6-v2">
-            all-MiniLM-L6-v2
-          </p>
-          <p className="text-[11px] text-text-muted mt-0.5">Sentence Transformers (CPU)</p>
+          <p className="text-[11px] text-text-muted mt-0.5">25% TF-IDF · 45% Semantic · 30% Skill</p>
         </div>
       </div>
 

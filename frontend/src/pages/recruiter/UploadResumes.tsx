@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
-import { Upload, FileText, CheckCircle2, AlertCircle, User, Code, BookOpen, Briefcase, FileUp } from 'lucide-react';
+import { Upload, CheckCircle2, AlertCircle, FileUp, ArrowRight } from 'lucide-react';
 
 interface Job {
   id: number;
@@ -38,6 +39,8 @@ interface BulkSummary {
   errors: BulkError[];
 }
 
+const MAX_BULK_FILES = 100;
+
 export const UploadResumes: React.FC = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [selectedJob, setSelectedJob] = useState<string>('');
@@ -59,9 +62,23 @@ export const UploadResumes: React.FC = () => {
       .catch((err) => console.error(err));
   }, []);
 
+  const handleModeChange = (mode: 'single' | 'bulk') => {
+    setUploadMode(mode);
+    if (mode === 'bulk' && files && files.length > MAX_BULK_FILES) {
+      setErrorMsg(`Maximum ${MAX_BULK_FILES} resumes allowed per batch (${files.length} selected).`);
+    } else {
+      setErrorMsg('');
+    }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files) {
       setFiles(e.target.files);
+      if (uploadMode === 'bulk' && e.target.files.length > MAX_BULK_FILES) {
+        setErrorMsg(`Maximum ${MAX_BULK_FILES} resumes allowed per batch (${e.target.files.length} selected).`);
+      } else {
+        setErrorMsg('');
+      }
     }
   };
 
@@ -69,6 +86,11 @@ export const UploadResumes: React.FC = () => {
     e.preventDefault();
     if (!files || files.length === 0) {
       setErrorMsg('Please select at least one PDF or DOCX file to upload.');
+      return;
+    }
+
+    if (uploadMode === 'bulk' && files.length > MAX_BULK_FILES) {
+      setErrorMsg(`Maximum ${MAX_BULK_FILES} resumes allowed per batch (${files.length} selected).`);
       return;
     }
 
@@ -155,7 +177,7 @@ export const UploadResumes: React.FC = () => {
                   name="uploadMode"
                   value="bulk"
                   checked={uploadMode === 'bulk'}
-                  onChange={() => setUploadMode('bulk')}
+                  onChange={() => handleModeChange('bulk')}
                   className="text-accent focus:ring-accent"
                 />
                 <span>Bulk Upload (Multiple PDF / DOCX)</span>
@@ -166,7 +188,7 @@ export const UploadResumes: React.FC = () => {
                   name="uploadMode"
                   value="single"
                   checked={uploadMode === 'single'}
-                  onChange={() => setUploadMode('single')}
+                  onChange={() => handleModeChange('single')}
                   className="text-accent focus:ring-accent"
                 />
                 <span>Single Resume File</span>
@@ -182,7 +204,9 @@ export const UploadResumes: React.FC = () => {
             <p className="text-xs font-semibold text-text-main mb-1">
               {uploadMode === 'single' ? 'Select single PDF or DOCX file' : 'Select multiple PDF or DOCX files for batch ingestion'}
             </p>
-            <p className="text-[11px] text-text-muted mb-3">Accepted formats: .pdf, .docx (Up to 10MB per file)</p>
+            <p className="text-[11px] text-text-muted mb-3">
+              Accepted formats: .pdf, .docx (Up to 10MB per file · Maximum {MAX_BULK_FILES} resumes per batch)
+            </p>
             <input
               type="file"
               accept=".pdf,.docx"
@@ -284,6 +308,18 @@ export const UploadResumes: React.FC = () => {
               <p className="text-text-muted line-clamp-2 leading-relaxed">{singleResult.experience}</p>
             </div>
           )}
+
+          {selectedJob && (
+            <div className="pt-2 border-t border-line flex justify-end">
+              <Link
+                to={`/recruiter/ranking?jobId=${selectedJob}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-md transition"
+              >
+                <span>View Rankings for Target Job</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+          )}
         </div>
       )}
 
@@ -321,9 +357,20 @@ export const UploadResumes: React.FC = () => {
 
           {bulkResult.candidates.length > 0 && (
             <div className="space-y-3">
-              <h4 className="text-xs font-bold text-text-main">
-                Successfully Ingested Candidates ({bulkResult.candidates.length}):
-              </h4>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h4 className="text-xs font-bold text-text-main">
+                  Successfully Ingested Candidates ({bulkResult.candidates.length}):
+                </h4>
+                {selectedJob && (
+                  <Link
+                    to={`/recruiter/ranking?jobId=${selectedJob}`}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-accent hover:bg-accent-hover text-white text-xs font-semibold rounded-md transition"
+                  >
+                    <span>View Rankings for Target Job</span>
+                    <ArrowRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
+              </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {bulkResult.candidates.map((cand) => (
                   <div key={cand.id} className="border border-line rounded-lg p-3 bg-white space-y-2 text-xs">

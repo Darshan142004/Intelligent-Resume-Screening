@@ -124,7 +124,7 @@ export const UploadResume: React.FC = () => {
               <span>Update Existing Profile</span>
             </button>
             {(() => {
-              const idMatch = duplicateWarning.match(/Candidate ID: (\d+)/i);
+              const idMatch = duplicateWarning.match(/(?:Candidate ID:|Candidate #)\s*(\d+)/i);
               const targetUrl = idMatch ? `/candidate/profile?id=${idMatch[1]}` : '/candidate/profile';
               return (
                 <Link

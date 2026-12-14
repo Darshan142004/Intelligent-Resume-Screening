@@ -9,7 +9,7 @@ export const Recommendations: React.FC = () => {
       <div>
         <h2 className="text-xl font-semibold text-text-main tracking-tight">Job Match Assessment</h2>
         <p className="text-xs text-text-muted mt-0.5">
-          Candidate-to-job matching evaluation powered by deterministic NLP, Sentence Transformers, and skill gap scoring
+          Candidate-to-job matching evaluation powered by deterministic NLP, semantic similarity, and skill gap scoring
         </p>
       </div>
 
@@ -20,8 +20,8 @@ export const Recommendations: React.FC = () => {
         </div>
         <h3 className="text-base font-semibold text-text-main mb-2">Job Match &amp; Skill Gap Evaluation</h3>
         <p className="text-sm text-text-muted mb-6 leading-relaxed max-w-lg mx-auto">
-          The system evaluates candidate profiles against open job roles using an NLP hybrid scoring model:
-          TF-IDF keyword extraction, Sentence Transformers (<code className="bg-app border border-line px-1.5 py-0.5 rounded text-xs text-text-main font-mono">all-MiniLM-L6-v2</code>) semantic similarity, and structured skill-gap analysis.
+          The system evaluates candidate profiles against open job roles using an NLP hybrid scoring approach combining
+          TF-IDF keyword matching, semantic similarity, and structured skill-gap analysis.
         </p>
 
         {/* Action Buttons */}
@@ -51,7 +51,7 @@ export const Recommendations: React.FC = () => {
             <h4 className="text-xs font-semibold text-text-main">Semantic Fit (45%)</h4>
           </div>
           <p className="text-xs text-text-muted leading-relaxed">
-            Cosine similarity on 384-dimensional dense embeddings capturing resume responsibilities and domain context.
+            Semantic similarity analysis capturing resume responsibilities, role alignment, and domain context.
           </p>
         </div>
 

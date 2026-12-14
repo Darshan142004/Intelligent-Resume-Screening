@@ -3,25 +3,30 @@ import uuid
 from typing import List, Optional
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, status, Response
 from sqlalchemy import func
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from app.database.database import get_db
 from app.models.candidate import Candidate
+from app.models.job import Job
 from app.models.skill import Skill
 from app.schemas.candidate import CandidateExtractionResponse, BulkUploadSummary, BulkUploadErrorItem
+from app.services.matching_orchestrator import MatchingOrchestrationService
 from app.services.resume_parser import parse_resume, ResumeParsingError
 from app.services.resume_extractor import extract_structured_information, normalize_email
 from app.services.skill_vocabulary import normalize_skill
 
 router = APIRouter(prefix="/resumes", tags=["Resumes"])
+orchestrator = MatchingOrchestrationService()
 
 UPLOAD_DIR = os.path.join(os.getcwd(), "uploads", "resumes")
 MAX_FILE_SIZE = 10 * 1024 * 1024  # 10 MB
+MAX_BULK_FILES = 100
 
 
 def save_upload_file(file: UploadFile) -> str:
     """Save uploaded file to local disk and return absolute file path."""
     os.makedirs(UPLOAD_DIR, exist_ok=True)
-    ext = file.filename.lower().rsplit('.', 1)[-1] if '.' in file.filename else 'bin'
+    raw_name = file.filename or "resume"
+    ext = raw_name.lower().rsplit('.', 1)[-1] if '.' in raw_name else 'bin'
     unique_name = f"{uuid.uuid4().hex}.{ext}"
     file_path = os.path.join(UPLOAD_DIR, unique_name)
     
@@ -69,7 +74,7 @@ def process_single_resume_data(
     try:
         raw_text = parse_resume(file_bytes, filename)
     except ResumeParsingError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=f"Extraction failed for '{filename}': {str(e)}")
+        raise HTTPException(status_code=422, detail=f"Extraction failed for '{filename}': {str(e)}")
 
     # Step 2: Extract Structured Information & Normalize Email
     extracted = extract_structured_information(raw_text)
@@ -178,7 +183,8 @@ def process_single_resume_data(
             db.flush()
         if skill_obj not in candidate.skills:
             candidate.skills.append(skill_obj)
-        attached_skill_names.append(norm_name)
+        if norm_name not in attached_skill_names:
+            attached_skill_names.append(norm_name)
 
     db.commit()
     db.refresh(candidate)
@@ -201,6 +207,36 @@ def process_single_resume_data(
     )
 
 
+def _match_candidate_to_optional_job(db: Session, candidate_id: int, job: Optional[Job]) -> None:
+    if not job:
+        return
+    candidate = (
+        db.query(Candidate)
+        .options(selectinload(Candidate.skills))
+        .filter(Candidate.id == candidate_id)
+        .first()
+    )
+    if candidate:
+        orchestrator.match_candidate_and_job(db=db, candidate=candidate, job=job, persist=True)
+
+
+def _get_optional_target_job(db: Session, job_id: Optional[int]) -> Optional[Job]:
+    if job_id is None:
+        return None
+    job = (
+        db.query(Job)
+        .options(selectinload(Job.required_skills), selectinload(Job.preferred_skills))
+        .filter(Job.id == job_id)
+        .first()
+    )
+    if not job:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Target job with ID {job_id} not found."
+        )
+    return job
+
+
 @router.post("/upload/single", response_model=CandidateExtractionResponse, status_code=status.HTTP_201_CREATED)
 def upload_single_resume(
     response: Response,
@@ -214,8 +250,11 @@ def upload_single_resume(
     Parses text, extracts contact info, skills, education, experience, and creates or updates a candidate profile.
     If a candidate with the same email already exists and update_existing is False, returns HTTP 409 Conflict.
     If update_existing is True, safely updates the existing candidate profile.
+    If job_id is supplied, validates the job and computes an initial match score.
     """
+    target_job = _get_optional_target_job(db, job_id)
     result = process_single_resume_data(file, db, update_existing=update_existing)
+    _match_candidate_to_optional_job(db, result.id, target_job)
     if result.is_updated:
         response.status_code = status.HTTP_200_OK
     return result
@@ -232,10 +271,17 @@ def upload_bulk_resumes(
     Process multiple candidate resumes in bulk.
     Errors in individual files (such as duplicate candidate profiles or unparseable files)
     do not interrupt processing for other valid files in the batch.
+    If job_id is supplied, validates the job and computes initial match scores for ingested candidates.
     """
     if not files:
         raise HTTPException(status_code=400, detail="No files provided for bulk processing.")
+    if len(files) > MAX_BULK_FILES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Bulk upload exceeds maximum limit of {MAX_BULK_FILES} resumes per batch (received {len(files)})."
+        )
 
+    target_job = _get_optional_target_job(db, job_id)
     successful_candidates: List[CandidateExtractionResponse] = []
     errors: List[BulkUploadErrorItem] = []
     candidate_ids: List[int] = []
@@ -243,12 +289,20 @@ def upload_bulk_resumes(
     for file in files:
         try:
             cand_resp = process_single_resume_data(file, db, update_existing=update_existing)
+            _match_candidate_to_optional_job(db, cand_resp.id, target_job)
             successful_candidates.append(cand_resp)
             candidate_ids.append(cand_resp.id)
         except HTTPException as he:
+            db.rollback()
             errors.append(BulkUploadErrorItem(filename=file.filename or "unknown", error=str(he.detail)))
         except Exception as e:
+            db.rollback()
             errors.append(BulkUploadErrorItem(filename=file.filename or "unknown", error=f"Unexpected error: {str(e)}"))
+        finally:
+            try:
+                file.file.close()
+            except Exception:
+                pass
 
     return BulkUploadSummary(
         total_files=len(files),

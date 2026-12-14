@@ -70,15 +70,19 @@ app.dependency_overrides[get_db] = override_get_db
 
 
 @pytest.fixture(scope="session", autouse=True)
-def setup_test_database():
+def setup_test_database(tmp_path_factory):
     """
     Session-scoped fixture to create a clean test database schema
-    in the isolated test database before any tests run.
+    in the isolated test database before any tests run, and isolate uploaded test files.
     """
+    import app.routes.resumes as resumes_route
+    original_upload_dir = resumes_route.UPLOAD_DIR
+    resumes_route.UPLOAD_DIR = str(tmp_path_factory.mktemp("test_uploads"))
+
     Base.metadata.drop_all(bind=test_engine)
     Base.metadata.create_all(bind=test_engine)
     yield
-    # Optionally drop or leave test database for post-run inspection
+    resumes_route.UPLOAD_DIR = original_upload_dir
 
 
 @pytest.fixture

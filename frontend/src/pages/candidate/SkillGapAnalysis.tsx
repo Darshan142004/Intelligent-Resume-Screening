@@ -250,7 +250,7 @@ export const SkillGapAnalysis: React.FC = () => {
         {/* Info Line */}
         <div className="flex items-center gap-1.5 pt-2 border-t border-line text-[11px] text-text-muted">
           <Info className="w-3.5 h-3.5 text-text-muted shrink-0" />
-          <span>Scores update deterministically based on lexical frequency, Sentence Transformers vectors, and skill vocabulary intersection.</span>
+          <span>Scores update deterministically based on lexical frequency, semantic similarity, and skill vocabulary intersection.</span>
         </div>
       </div>
 
@@ -277,7 +277,7 @@ export const SkillGapAnalysis: React.FC = () => {
           <RefreshCw className="w-6 h-6 text-accent animate-spin mx-auto opacity-70" />
           <p className="text-xs font-semibold text-text-main">Evaluating candidate-job alignment...</p>
           <p className="text-[11px] text-text-muted max-w-sm mx-auto">
-            Computing dense semantic representations and cross-referencing extracted skills against requirements.
+            Evaluating semantic alignment and cross-referencing extracted skills against requirements.
           </p>
         </div>
       ) : candidates.length === 0 ? (
@@ -437,7 +437,7 @@ export const SkillGapAnalysis: React.FC = () => {
                   style={{ width: `${Math.min(100, Math.max(0, comparison.semantic_score * 100))}%` }}
                 />
               </div>
-              <span className="text-[10px] text-text-muted block mt-1.5">Dense Embeddings (45% wt)</span>
+              <span className="text-[10px] text-text-muted block mt-1.5">Semantic Similarity (45% wt)</span>
             </div>
 
             {/* Skill Overlap Score */}

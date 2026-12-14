@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../services/api';
-import { Briefcase, PlusCircle, Building, Award, Trash2, AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { Briefcase, PlusCircle, Building, Award, Trash2, Edit3, AlertTriangle, CheckCircle2, X } from 'lucide-react';
 
 interface Skill {
   id: number;
@@ -26,9 +26,21 @@ export const JobList: React.FC = () => {
   const [jobs, setJobs] = useState<Job[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // Deletion modal & feedback state
+  // Deletion & editing modal state
   const [jobToDelete, setJobToDelete] = useState<Job | null>(null);
   const [deleting, setDeleting] = useState<boolean>(false);
+  const [jobToEdit, setJobToEdit] = useState<Job | null>(null);
+  const [editForm, setEditForm] = useState({
+    title: '',
+    company: '',
+    description: '',
+    experience_required: '',
+    education_required: '',
+    domain: '',
+    required_skills: '',
+    preferred_skills: '',
+  });
+  const [savingEdit, setSavingEdit] = useState<boolean>(false);
   const [feedbackMsg, setFeedbackMsg] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   const fetchJobs = () => {
@@ -49,6 +61,59 @@ export const JobList: React.FC = () => {
   const handleDeleteClick = (job: Job) => {
     setJobToDelete(job);
     setFeedbackMsg(null);
+  };
+
+  const handleEditClick = (job: Job) => {
+    setJobToEdit(job);
+    setEditForm({
+      title: job.title || '',
+      company: job.company || '',
+      description: job.description || '',
+      experience_required: job.experience_required || '',
+      education_required: job.education_required || '',
+      domain: job.domain || '',
+      required_skills: (job.required_skills || []).map((s) => s.name).join(', '),
+      preferred_skills: (job.preferred_skills || []).map((s) => s.name).join(', '),
+    });
+    setFeedbackMsg(null);
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!jobToEdit) return;
+    setSavingEdit(true);
+    try {
+      const payload = {
+        title: editForm.title.trim(),
+        company: editForm.company.trim(),
+        description: editForm.description.trim(),
+        experience_required: editForm.experience_required.trim(),
+        education_required: editForm.education_required.trim(),
+        domain: editForm.domain.trim(),
+        required_skills: editForm.required_skills
+          ? editForm.required_skills.split(',').map((s) => s.trim()).filter(Boolean)
+          : [],
+        preferred_skills: editForm.preferred_skills
+          ? editForm.preferred_skills.split(',').map((s) => s.trim()).filter(Boolean)
+          : [],
+      };
+      await api.put(`/jobs/${jobToEdit.id}`, payload);
+      setFeedbackMsg({
+        type: 'success',
+        text: `Job #${jobToEdit.id} ("${payload.title}") updated successfully.`
+      });
+      setJobToEdit(null);
+      fetchJobs();
+    } catch (err: any) {
+      console.error(err);
+      const detail = err.response?.data?.detail;
+      setFeedbackMsg({
+        type: 'error',
+        text: typeof detail === 'string' ? detail : 'Failed to update job requisition.'
+      });
+    } finally {
+      setSavingEdit(false);
+    }
   };
 
   const handleConfirmDelete = async () => {
@@ -164,15 +229,26 @@ export const JobList: React.FC = () => {
                       )}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteClick(job)}
-                    className="inline-flex items-center gap-1 px-2 py-1 text-rose-700 hover:bg-rose-50 border border-rose-200 rounded text-[11px] font-semibold transition shrink-0"
-                    title="Permanently Delete Job"
-                  >
-                    <Trash2 className="w-3 h-3 text-rose-600" />
-                    <span>Delete</span>
-                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleEditClick(job)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-accent hover:bg-accent-light border border-accent-border rounded text-[11px] font-semibold transition"
+                      title="Edit Job Requisition"
+                    >
+                      <Edit3 className="w-3 h-3 text-accent" />
+                      <span>Edit</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteClick(job)}
+                      className="inline-flex items-center gap-1 px-2 py-1 text-rose-700 hover:bg-rose-50 border border-rose-200 rounded text-[11px] font-semibold transition"
+                      title="Permanently Delete Job"
+                    >
+                      <Trash2 className="w-3 h-3 text-rose-600" />
+                      <span>Delete</span>
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-xs text-text-muted mt-2.5 line-clamp-2 leading-relaxed">
@@ -233,6 +309,140 @@ export const JobList: React.FC = () => {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Edit Job Modal */}
+      {jobToEdit && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/30 backdrop-blur-xs p-4">
+          <div className="bg-surface rounded-lg shadow-lg max-w-2xl w-full border border-line overflow-hidden max-h-[90vh] flex flex-col">
+            <div className="p-4 border-b border-line flex items-center justify-between">
+              <h3 className="font-bold text-text-main text-sm flex items-center gap-2">
+                <Edit3 className="w-4 h-4 text-accent" />
+                <span>Edit Job Requisition #{jobToEdit.id}</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setJobToEdit(null)}
+                className="text-text-muted hover:text-text-main p-1 rounded transition"
+                aria-label="Close edit modal"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveEdit} className="p-4 space-y-3.5 overflow-y-auto text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">
+                    Job Title <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.title}
+                    onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">
+                    Company <span className="text-rose-500">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={editForm.company}
+                    onChange={(e) => setEditForm({ ...editForm, company: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Experience Required</label>
+                  <input
+                    type="text"
+                    value={editForm.experience_required}
+                    onChange={(e) => setEditForm({ ...editForm, experience_required: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Education Required</label>
+                  <input
+                    type="text"
+                    value={editForm.education_required}
+                    onChange={(e) => setEditForm({ ...editForm, education_required: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Domain</label>
+                  <input
+                    type="text"
+                    value={editForm.domain}
+                    onChange={(e) => setEditForm({ ...editForm, domain: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-text-main mb-1">
+                  Job Description <span className="text-rose-500">*</span>
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  value={editForm.description}
+                  onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                  className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Required Skills (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={editForm.required_skills}
+                    onChange={(e) => setEditForm({ ...editForm, required_skills: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold text-text-main mb-1">Preferred Skills (comma-separated)</label>
+                  <input
+                    type="text"
+                    value={editForm.preferred_skills}
+                    onChange={(e) => setEditForm({ ...editForm, preferred_skills: e.target.value })}
+                    className="w-full px-3 py-1.5 border border-line rounded-md text-xs text-text-main bg-white focus:border-accent focus:ring-1 focus:ring-accent outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="pt-3 border-t border-line flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setJobToEdit(null)}
+                  disabled={savingEdit}
+                  className="px-3 py-1.5 text-xs font-semibold text-text-main hover:bg-app border border-line rounded transition disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingEdit}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold text-white bg-accent hover:bg-accent-hover rounded transition shadow-xs disabled:opacity-50"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                  <span>{savingEdit ? 'Saving...' : 'Save Changes'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 

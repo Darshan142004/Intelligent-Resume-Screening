@@ -8,8 +8,6 @@ export const Footer: React.FC = () => {
           <span className="font-semibold text-text-main">
             Intelligent Resume Screening and Job Matching System
           </span>
-          <span className="mx-2 text-line-strong hidden sm:inline">|</span>
-          <span className="text-text-muted">MCA Minor Project</span>
         </div>
         <div className="text-[11px] text-text-muted">
           Python FastAPI · PostgreSQL · React TypeScript · Pure NLP
